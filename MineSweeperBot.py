@@ -2514,20 +2514,20 @@ class Bot(QRunnable):
 
             if len(confirm_result_dict) == 0 \
                     and not condition_updated \
-                    and len(self.condition_list) < 20 \
-                    and self.global_condition["possible_mine"] < 10 \
                     and not global_condition_added:
                 # print(f"condition_list len: {len(self.condition_list)}, global possible mine: {self.global_condition["possible_mine"]}")
+                # print(f"predicted: {len(self.condition_list) ** 2 * self.global_condition["possible_mine"] * 0.25}")
 
-                self.global_condition["id"] = self.generate_cond_id(self.global_condition)
+                if len(self.condition_list) ** 2 * self.global_condition["possible_mine"] * 0.25 < 2000:
+                    self.global_condition["id"] = self.generate_cond_id(self.global_condition)
 
-                self.condition_list.append(self.global_condition)
-                self.condition_id_list.append(self.global_condition["id"])
+                    self.condition_list.append(self.global_condition)
+                    self.condition_id_list.append(self.global_condition["id"])
 
-                # print("global_condition added")
+                    # print("global_condition added")
 
-                condition_updated = True
-                global_condition_added = True
+                    condition_updated = True
+                    global_condition_added = True
 
             # if global_condition_added:
             #     print("condition_list len:", len(self.condition_list))
