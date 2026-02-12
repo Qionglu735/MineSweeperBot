@@ -2123,7 +2123,7 @@ class Bot(QRunnable):
 
     auto_solving = False
     condition_list = list()
-    # global_condition = None
+    global_condition = None
     condition_id_list = list()
     random_choice_list = list()
     iter_result_save = None
@@ -2236,16 +2236,16 @@ class Bot(QRunnable):
         mine_field = self.game.mine_field
         self.condition_list = list()
         self.condition_id_list = list()
-        # self.global_condition = {
-        #     "id": "",
-        #     "land": -9,
-        #     "possible_mine": mine_field.mine_count - mine_field.marked_land_count(),
-        #     "possible_mine_min": -1,
-        #     "adj_land": list(),
-        #     "derivation": "-9",
-        #     "final_cal": "",
-        # }
-        # self.global_condition["possible_mine_min"] = self.global_condition["possible_mine"]
+        self.global_condition = {
+            "id": "",
+            "land": -9,
+            "possible_mine": mine_field.mine_count - mine_field.marked_land_count(),
+            "possible_mine_min": -1,
+            "adj_land": list(),
+            "derivation": "-9",
+            "final_cal": "",
+        }
+        self.global_condition["possible_mine_min"] = self.global_condition["possible_mine"]
         for land in mine_field.land_list:
             if land.checked and land.adjacent_mine_count != 0:
                 x, y = land.x, land.y
@@ -2275,8 +2275,8 @@ class Bot(QRunnable):
                     condition["possible_mine_min"] = condition["possible_mine"]
                     self.condition_list.append(condition)
 
-            # if not land.checked and land.cover != SYMBOL_FLAG:
-            #     self.global_condition["adj_land"].append(land.id)
+            if not land.checked and land.cover != SYMBOL_FLAG:
+                self.global_condition["adj_land"].append(land.id)
 
         # self.condition_list.append(global_cond)
 
@@ -2512,19 +2512,23 @@ class Bot(QRunnable):
                             #     print("3 ==/", cond_new)
                             #     print("3 dup", cond_dup)
 
-            # if len(confirm_result_dict) == 0 and not condition_updated and not global_condition_added:
-            #     print("condition_list len:", len(self.condition_list))
-            #
-            #     self.global_condition["id"] = self.generate_cond_id(self.global_condition)
-            #
-            #     self.condition_list.append(self.global_condition)
-            #     self.condition_id_list.append(self.global_condition["id"])
-            #
-            #     print("global_condition added")
-            #
-            #     condition_updated = True
-            #     global_condition_added = True
-            #
+            if len(confirm_result_dict) == 0 \
+                    and not condition_updated \
+                    and len(self.condition_list) < 20 \
+                    and self.global_condition["possible_mine"] < 10 \
+                    and not global_condition_added:
+                # print(f"condition_list len: {len(self.condition_list)}, global possible mine: {self.global_condition["possible_mine"]}")
+
+                self.global_condition["id"] = self.generate_cond_id(self.global_condition)
+
+                self.condition_list.append(self.global_condition)
+                self.condition_id_list.append(self.global_condition["id"])
+
+                # print("global_condition added")
+
+                condition_updated = True
+                global_condition_added = True
+
             # if global_condition_added:
             #     print("condition_list len:", len(self.condition_list))
 
@@ -2573,7 +2577,7 @@ class Bot(QRunnable):
 
         return confirm_result_dict
 
-    def analyse_possibility(self) -> (list, list, dict, ):
+    def analyse_possibility(self) -> tuple[list, list, dict, ]:
         mine_field = self.game.mine_field
         cover_land_count = self.game.mine_field.cover_land_count()
         cover_mine_count = self.game.mine_field.cover_mine_count()
