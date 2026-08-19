@@ -2311,8 +2311,9 @@ class Bot(QRunnable):
 
         adj_condition_dict = dict()
         adj_land_list = list()
+        adj_land_to_condition_land = dict()
         for condition in self.condition_list:
-            if condition["final_cal"] == "":
+            if condition["final_cal"] == "" and condition["land"] != -9:
                 adj_condition_dict[condition["land"]] = {
                     "land": condition["land"],
                     "adj_land": condition["adj_land"],
@@ -2322,6 +2323,10 @@ class Bot(QRunnable):
                 for land in condition["adj_land"]:
                     if land not in adj_land_list:
                         adj_land_list.append(land)
+                    if land not in adj_land_to_condition_land:
+                        adj_land_to_condition_land[land] = list()
+                    if condition["land"] not in adj_land_to_condition_land[land]:
+                        adj_land_to_condition_land[land].append(condition["land"])
         adj_land_list.sort()
 
         adj_land_group_list = list()
@@ -2334,15 +2339,12 @@ class Bot(QRunnable):
             checked_land_list.append(land)
             i = 0
             while i < len(temp_group_list):
-                for _adj_land in self.game.mine_field.land_get_neighbor(temp_group_list[i]):
-                    if _adj_land in adj_land_list and _adj_land not in temp_group_list:
-                        temp_group_list.append(_adj_land)
-                        checked_land_list.append(_adj_land)
-                    elif _adj_land in adj_condition_dict:
-                        for __adj_land in adj_condition_dict[_adj_land]["adj_land"]:
-                            if __adj_land not in checked_land_list:
-                                temp_group_list.append(__adj_land)
-                                checked_land_list.append(__adj_land)
+                if temp_group_list[i] in adj_land_to_condition_land:
+                    for _cond_land in adj_land_to_condition_land[temp_group_list[i]]:
+                        for _adj_land in adj_condition_dict[_cond_land]["adj_land"]:
+                            if _adj_land in adj_land_list and _adj_land not in temp_group_list:
+                                temp_group_list.append(_adj_land)
+                                checked_land_list.append(_adj_land)
                 i += 1
 
             adj_land_group_list.append(temp_group_list)
@@ -2364,9 +2366,11 @@ class Bot(QRunnable):
             if comb_count < 30 * 1000:
                 adj_condition_group_list = list()
                 for land in adj_land_group:
-                    for neighbor_land in self.game.mine_field.land_get_neighbor(land):
-                        if neighbor_land in adj_condition_dict and neighbor_land not in adj_condition_group_list:
-                            adj_condition_group_list.append(neighbor_land)
+                    if land in adj_land_to_condition_land:
+                        for _cond_land in adj_land_to_condition_land[land]:
+                           if _cond_land not in adj_condition_group_list:
+                               adj_condition_group_list.append(_cond_land)
+
                 # print("adj_cond_group_list", adj_condition_group_list)
                 iter_result_group_list = list()
                 for mine_count in range(1, mine_count_iter_max + 1):
@@ -2375,21 +2379,22 @@ class Bot(QRunnable):
                         for land, condition in adj_condition_dict.items():
                             adj_condition_dict[land]["mine_count_test"] = 0
                         for i in indices:
-                            for neighbor_land in self.game.mine_field.land_get_neighbor(adj_land_group[i]):
-                                if neighbor_land in adj_condition_dict:
-                                    adj_condition_dict[neighbor_land]["mine_count_test"] += 1
-                                    # adj_condition_group_list.append(land)
-                        if all([adj_condition_dict[land]["mine_count"] == adj_condition_dict[land]["mine_count_test"] for land in adj_condition_group_list]):
+                            for _cond_land in adj_land_to_condition_land[adj_land_group[i]]:
+                                adj_condition_dict[_cond_land]["mine_count_test"] += 1
+                        if all([
+                            adj_condition_dict[land]["mine_count"] == adj_condition_dict[land]["mine_count_test"]
+                            for land in adj_condition_group_list
+                        ]):
                             iter_result_group_list.append([adj_land_group[i] for i in indices])
 
-                # print("iter_result:", len(iter_result_group_list), "/", counter)
+                print("iter_result:", len(iter_result_group_list), "/", counter)
                 # for i in iter_result_group_list:
                 #     print(i)
                 if len(iter_result_group_list) > 0:
                     iter_result_list.append(iter_result_group_list)
                     mine_count_current -= min([len(x) for x in iter_result_group_list])
             else:
-                # print("comb too large:", comb_count)
+                print("comb too large:", comb_count)
                 iter_result_list = list()
                 break
 
@@ -2402,7 +2407,7 @@ class Bot(QRunnable):
                     # print(_group)
                     res.append([_item for _list in _group for _item in _list])
             else:
-                # print("product too large:", product_count)
+                print("product too large:", product_count)
                 pass
 
         # print("iter_result_product:", len(res))
@@ -2438,6 +2443,8 @@ class Bot(QRunnable):
             condition_updated = False
             for a, b in itertools.product(range(len(self.condition_list)), range(len(self.condition_list))):
                 if a >= b:
+                    continue
+                if a >= len(self.condition_list) or b >= len(self.condition_list):
                     continue
                 if len(self.condition_list[a]["adj_land"]) >= len(self.condition_list[b]["adj_land"]):
                     cond_a, cond_b = self.condition_list[a], self.condition_list[b]
