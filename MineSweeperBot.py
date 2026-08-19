@@ -703,9 +703,11 @@ class Game(object):
                 self.ui.statistic_dialog.refresh(self.bot_stat.record_list)
         self.bot.result.game_update_completed.emit()  # --> bot
 
-    @staticmethod
-    def bot_custom_cover_ui(land, custom_cover, custom_color):
-        land.ui.update_display(custom_cover=custom_cover, custom_color=custom_color)
+    def bot_custom_cover_ui(self, land_cover_list):
+        self.mine_field.ui.setUpdatesEnabled(False)
+        for land, custom_cover, custom_color in land_cover_list:
+            land.ui.update_display(custom_cover=custom_cover, custom_color=custom_color)
+        self.mine_field.ui.setUpdatesEnabled(True)
 
     def bot_finished(self):  # <-- bot
         # self.write_log(f"bot_finish: {self.result}")
@@ -2107,7 +2109,7 @@ class Bot(QRunnable):
         random_click = Signal(object)  # --> Master
         mark = Signal(object)  # --> Master
         highlight = Signal(object, str)  # --> Master
-        custom_cover_ui = Signal(object, str, str)  # --> Master
+        custom_cover_ui = Signal(list)  # --> Master
         emote = Signal(str)   # --> Master
         message = Signal(str)  # --> Master
 
@@ -2686,6 +2688,7 @@ class Bot(QRunnable):
             max_mine_rate = max(max_mine_rate, land["mine_rate"])
             min_mine_rate = min(min_mine_rate, land["mine_rate"])
         high_mine_rate_list, high_safe_rate_list, rate_dict = list(), list(), dict()
+        cover_ui_list = list()
         for _id, land in itertools.chain(all_adj_land_dict.items(), none_adj_land_dict.items()):
             cover = "{:.2f}" \
                 .format(land["mine_rate"]) \
@@ -2693,17 +2696,20 @@ class Bot(QRunnable):
                 .replace("1.00", "1.0")
             if land["mine_rate"] == max_mine_rate:
                 if self.game.ui is not None and self.game.ui.ui_activated:
-                    self.result.custom_cover_ui.emit(mine_field.land(_id), cover, "#e08080")
+                    # self.result.custom_cover_ui.emit(mine_field.land(_id), cover, "#e08080")
+                    cover_ui_list.append((mine_field.land(_id), cover, "#e08080", ))
                 high_mine_rate_list.append(_id)
                 rate_dict[_id] = land["mine_rate"]
             elif land["mine_rate"] == min_mine_rate:
                 if self.game.ui is not None and self.game.ui.ui_activated:
-                    self.result.custom_cover_ui.emit(mine_field.land(_id), cover, "#80e080")
+                    # self.result.custom_cover_ui.emit(mine_field.land(_id), cover, "#80e080")
+                    cover_ui_list.append((mine_field.land(_id), cover, "#80e080", ))
                 high_safe_rate_list.append(_id)
                 rate_dict[_id] = land["mine_rate"]
             else:
                 if self.game.ui is not None and self.game.ui.ui_activated:
-                    self.result.custom_cover_ui.emit(mine_field.land(_id), cover, "#909090")
+                    # self.result.custom_cover_ui.emit(mine_field.land(_id), cover, "#909090")
+                    cover_ui_list.append((mine_field.land(_id), cover, "#909090", ))
         # avg_cover = "{:.2f}" \
         #     .format(avg_mine_rate) \
         #     .replace("0.", ".") \
@@ -2725,6 +2731,8 @@ class Bot(QRunnable):
         #     else:
         #         if self.game.ui is not None and self.game.ui.ui_activated:
         #             self.result.custom_cover_ui.emit(mine_field.land(_id), avg_cover, "#909090")
+
+        self.result.custom_cover_ui.emit(cover_ui_list)
 
         # print(f"[bot {self.game.id}] "
         #       f"cond_list: {len(self.condition_list)}, "
