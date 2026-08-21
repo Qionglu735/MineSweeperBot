@@ -2131,6 +2131,8 @@ class Bot(QRunnable):
     iter_result_save = None
     result = None
 
+    max_condition_iter_time = 10
+
     data_before_solve = None
 
     debug_print = False
@@ -2245,6 +2247,7 @@ class Bot(QRunnable):
             "possible_mine_min": -1,
             "adj_land": list(),
             "derivation": "-9",
+            "global_stack": 1,
             "final_cal": "",
         }
         self.global_condition["possible_mine_min"] = self.global_condition["possible_mine"]
@@ -2258,6 +2261,7 @@ class Bot(QRunnable):
                     "possible_mine_min": -1,
                     "adj_land": list(),
                     "derivation": f"{land.id}",
+                    "global_stack": 0,
                     "final_cal": "",
                 }
                 for _x, _y in itertools.product([-1, 0, 1], [-1, 0, 1]):
@@ -2389,14 +2393,14 @@ class Bot(QRunnable):
                         ]):
                             iter_result_group_list.append([adj_land_group[i] for i in indices])
 
-                print("iter_result:", len(iter_result_group_list), "/", counter)
+                # print("iter_result:", len(iter_result_group_list), "/", counter)
                 # for i in iter_result_group_list:
                 #     print(i)
                 if len(iter_result_group_list) > 0:
                     iter_result_list.append(iter_result_group_list)
                     mine_count_current -= min([len(x) for x in iter_result_group_list])
             else:
-                print("comb too large:", comb_count)
+                # print("comb too large:", comb_count)
                 iter_result_list = list()
                 break
 
@@ -2443,17 +2447,27 @@ class Bot(QRunnable):
                             print("conflict 02:", land)
 
             condition_updated = False
+            global_stack_max = 0
+            product_i, timeout = 0, False
+            product_start_time = datetime.datetime.now()
             for a, b in itertools.product(range(len(self.condition_list)), range(len(self.condition_list))):
                 if a >= b:
                     continue
                 if a >= len(self.condition_list) or b >= len(self.condition_list):
                     continue
+                if (product_i & 0x3FF) == 0:
+                    if (datetime.datetime.now() - product_start_time).total_seconds() > self.max_condition_iter_time:
+                        timeout = True
+                        print("condition_list product time out")
+                        break
+                product_i += 1
                 if len(self.condition_list[a]["adj_land"]) >= len(self.condition_list[b]["adj_land"]):
                     cond_a, cond_b = self.condition_list[a], self.condition_list[b]
                 else:
                     cond_a, cond_b = self.condition_list[b], self.condition_list[a]
                 # if cond_a["land"] == cond_b["land"]:
                 #     continue
+                global_stack_max = max(global_stack_max, cond_a["global_stack"], cond_b["global_stack"])
                 sub_adj, inter_adj, cond_a_new_adj, cond_b_new_adj = \
                     self.sub(cond_a["adj_land"], cond_b["adj_land"], lambda x: x)
                 if self.is_include(cond_a["adj_land"], cond_b["adj_land"], lambda x: x):
@@ -2468,6 +2482,7 @@ class Bot(QRunnable):
                             "possible_mine": cond_a["possible_mine"] - cond_b["possible_mine"],
                             "possible_mine_min": cond_a["possible_mine"] - cond_b["possible_mine"],
                             "derivation": f"({cond_a["derivation"]}) - ({cond_b["derivation"]})",
+                            "global_stack": cond_a["global_stack"] + cond_b["global_stack"],
                             "final_cal": f"{cond_a["id"]} - {cond_b["id"]}",
                         }
                         cond_new["id"] = self.generate_cond_id(cond_new)
@@ -2484,6 +2499,7 @@ class Bot(QRunnable):
                             "possible_mine": cond_a["possible_mine"] - cond_b["possible_mine"],
                             "possible_mine_min": cond_a["possible_mine"] - cond_b["possible_mine"],
                             "derivation": f"({cond_a["derivation"]}) - ({cond_b["derivation"]})",
+                            "global_stack": cond_a["global_stack"] + cond_b["global_stack"],
                             "final_cal": f"{cond_a["id"]} - {cond_b["id"]}",
                         })
                         cond_a_new["id"] = self.generate_cond_id(cond_a_new)
@@ -2504,6 +2520,7 @@ class Bot(QRunnable):
                         "possible_mine": min(max_a, max_b),
                         "possible_mine_min": max(min_a, min_b),
                         "derivation": f"({cond_a["derivation"]}) x ({cond_b["derivation"]})",
+                        "global_stack": cond_a["global_stack"] + cond_b["global_stack"],
                         "final_cal": f"{cond_a["id"]} x {cond_b["id"]}",
                     }
                     if cond_new["possible_mine"] == cond_new["possible_mine_min"]:
@@ -2521,6 +2538,11 @@ class Bot(QRunnable):
                             #     print("3 ==/", cond_new)
                             #     print("3 dup", cond_dup)
 
+            elapsed_time = (datetime.datetime.now() - product_start_time).total_seconds()
+            # print(
+            #     elapsed_time, global_stack_max,
+            #     "condition_list len:", len(self.condition_list), "mine:", self.global_condition["possible_mine"]
+            # )
             if len(confirm_result_dict) == 0 \
                     and not condition_updated \
                     and not global_condition_added:
@@ -2542,6 +2564,12 @@ class Bot(QRunnable):
             #     print("condition_list len:", len(self.condition_list))
 
             if not condition_updated:
+                break
+            if timeout:
+                print(
+                    "elapsed_time:", elapsed_time, "max stack:", global_stack_max,
+                    "condition_list len:", len(self.condition_list), "mine:", self.global_condition["possible_mine"]
+                )
                 break
         # for cond in self.condition_list:
         #     print(cond)
