@@ -1312,7 +1312,7 @@ class ManualDialog(QDialog):
 
         self.setWindowTitle("Manual")
         self.setWindowIcon(QIcon(os.path.join(os.path.dirname(__file__), "Mine.ico")))
-        self.setFixedSize(439 - 2, 448 - 32)
+        self.setFixedSize(456 - 2, 468 - 32)
 
         grid = QGridLayout()
 
