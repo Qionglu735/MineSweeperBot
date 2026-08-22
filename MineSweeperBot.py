@@ -89,7 +89,7 @@ COLOR_DICT = {
 }
 
 BUTTON_SIZE_DEFAULT = 20
-
+LOW_PROFILE_MODE = True
 
 class Land(object):
     mine_field = None
@@ -1380,7 +1380,7 @@ class GameUI(QMainWindow):
     button_size = BUTTON_SIZE_DEFAULT
     ui_activated = True
     ui_opacity_max = 2000
-    ui_opacity = ui_opacity_max
+    ui_opacity = ui_opacity_max * (0.23 if LOW_PROFILE_MODE else 1)
     statistic_dialog = None
     manual_dialog = None
 
@@ -1966,16 +1966,17 @@ class GameUI(QMainWindow):
     def event(self, event):
         if isinstance(event, QEvent):
             # print(QEvent.Type(event.type()).name)
-            if event.type() == QEvent.Type.WindowActivate:
-                self.ui_activated = True
-                self.ui_opacity = min(self.ui_opacity * 2, self.ui_opacity_max)
-                self.setWindowOpacity(self.ui_opacity / self.ui_opacity_max)
-                self.option_opacity_display.setText(f"Opacity: {int(self.ui_opacity / self.ui_opacity_max * 100):2d}%")
-            elif event.type() == QEvent.Type.WindowDeactivate:
-                self.ui_activated = False
-                self.ui_opacity = max(1, self.ui_opacity / 2)
-                self.setWindowOpacity(self.ui_opacity / self.ui_opacity_max)
-                self.option_opacity_display.setText(f"Opacity: {int(self.ui_opacity / self.ui_opacity_max * 100):2d}%")
+            if LOW_PROFILE_MODE:
+                if event.type() == QEvent.Type.WindowActivate:
+                    self.ui_activated = True
+                    self.ui_opacity = min(self.ui_opacity * 2, self.ui_opacity_max)
+                    self.setWindowOpacity(self.ui_opacity / self.ui_opacity_max)
+                    self.option_opacity_display.setText(f"Opacity: {int(self.ui_opacity / self.ui_opacity_max * 100):2d}%")
+                elif event.type() == QEvent.Type.WindowDeactivate:
+                    self.ui_activated = False
+                    self.ui_opacity = max(1, self.ui_opacity / 2)
+                    self.setWindowOpacity(self.ui_opacity / self.ui_opacity_max)
+                    self.option_opacity_display.setText(f"Opacity: {int(self.ui_opacity / self.ui_opacity_max * 100):2d}%")
             return super().event(event)
         else:
             # print(event, event.__dir__(), event.__dict__)
