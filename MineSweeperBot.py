@@ -911,8 +911,10 @@ class MineFieldUI(QWidget):
                 land.ui = None
                 land_ui.clicked.disconnect(self.left_click)
                 land_ui.customContextMenuRequested.disconnect(self.right_click)
+                grid.removeWidget(land_ui)
                 land_ui.deleteLater()
                 land_ui.setParent(None)
+            QApplication.processEvents()
 
     def add_land(self, land_ui, y, x):
         land_ui.clicked.connect(self.left_click)
@@ -1378,7 +1380,7 @@ class GameUI(QMainWindow):
     button_size = BUTTON_SIZE_DEFAULT
     ui_activated = True
     ui_opacity_max = 2000
-    ui_opacity = ui_opacity_max * 0.41 / 2
+    ui_opacity = ui_opacity_max
     statistic_dialog = None
     manual_dialog = None
 
@@ -2178,15 +2180,16 @@ class Bot(QRunnable):
         self.result.bot_finished.emit()
 
     def solve(self):
+        self.result.emote.emit(": /")
         self.collect_condition(shuffle_result=True if self.auto_step == -1 else False)
-        # print("[Bot] Try to analyse ...")
+        # print("[Bot] Try to analyze ...")
         if all([land.checked is False for land in self.game.mine_field.land_list]):
             if self.auto_click:
-                self.result.emote.emit(":D")
+                self.result.emote.emit(": D")
                 return self.random_click(is_first_click=True)
             else:
                 print("[Bot] No conclusion found.")
-                self.result.emote.emit(":(")
+                self.result.emote.emit(": (")
                 self.result.message.emit(f"No conclusion found")
                 return False
 
@@ -2210,14 +2213,14 @@ class Bot(QRunnable):
                         print(f"[Bot] ({land.x}, {land.y}) {land.id} have mine")
                         self.result.message.emit(f"({land.x + 1}, {land.y + 1}) have mine")
                         self.result.highlight.emit(land, "danger")
-                self.result.emote.emit(":D")
                 self.random_choice_list = list()
                 if self.debug_print:
                     for cond in self.condition_list:
                         print(cond)
+            self.result.emote.emit(": D")
             return True
 
-        self.result.emote.emit(":(")
+        self.result.emote.emit(": (")
         possible_mine_list, possible_safe_list, possibility_dict = self.analyse_possibility()
         self.analyse_mark_count(possible_mine_list, possible_safe_list, possibility_dict)
 
