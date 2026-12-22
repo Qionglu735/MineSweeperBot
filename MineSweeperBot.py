@@ -2585,36 +2585,46 @@ class Bot(QRunnable):
             if len(iter_result_list) > 0:
                 cover_mine_count = self.game.mine_field.cover_mine_count()
                 if min([len(x) for x in iter_result_list]) == max([len(x) for x in iter_result_list]):
-                    iter_result_union = set()
-                    for i in iter_result_list:
-                        iter_result_union |= set(i)
+                    result_set_list = [set(x) for x in iter_result_list]
+                    iter_result_union = set().union(*result_set_list)
+                    iter_result_inter = set.intersection(*result_set_list)
                     if len(iter_result_union) < len(adj_land_list):
                         for land in set(adj_land_list) - iter_result_union:
                             confirm_result_dict[land] = False
-                        self.iter_result_save = None
-                    if cover_mine_count - len(iter_result_list[0]) == self.game.mine_field.cover_land_count() - len(adj_land_list):
-                        for land in self.game.mine_field.land_list:
-                            if not land.checked and land.cover != SYMBOL_FLAG and land.id not in adj_land_list:
-                                confirm_result_dict[land.id] = True
-                        self.iter_result_save = None
+                    for land in iter_result_inter:
+                        confirm_result_dict[land] = True
+                    remain_land_count = self.game.mine_field.cover_land_count() - len(adj_land_list)
+                    remain_mine_count = cover_mine_count - len(iter_result_list[0])
+                    if remain_land_count > 0:
+                        if remain_land_count == remain_mine_count:
+                            for land in self.game.mine_field.land_list:
+                                if not land.checked and land.cover != SYMBOL_FLAG and land.id not in adj_land_list:
+                                    confirm_result_dict[land.id] = True
+                        elif remain_mine_count == 0:
+                            for land in self.game.mine_field.land_list:
+                                if not land.checked and land.cover != SYMBOL_FLAG and land.id not in adj_land_list:
+                                    confirm_result_dict[land.id] = False
                 elif len(adj_land_list) == self.game.mine_field.cover_land_count() \
                         and any([len(x) == cover_mine_count for x in iter_result_list]):
                     iter_result_list_matched = [x for x in iter_result_list if len(x) == cover_mine_count]
                     if len(iter_result_list_matched) == 1:
                         for land in adj_land_list:
-                            if land in iter_result_list[0]:
-                                confirm_result_dict[land] = False
-                            else:
+                            if land in iter_result_list_matched[0]:
                                 confirm_result_dict[land] = True
-                        self.iter_result_save = None
+                            else:
+                                confirm_result_dict[land] = False
                     else:
-                        iter_result_union = set()
-                        for i in iter_result_list_matched:
-                            iter_result_union |= set(i)
+                        matched_set_list = [set(x) for x in iter_result_list_matched]
+                        iter_result_union = set().union(*matched_set_list)
+                        iter_result_inter = set.intersection(*matched_set_list)
                         if len(iter_result_union) < len(adj_land_list):
                             for land in set(adj_land_list) - iter_result_union:
                                 confirm_result_dict[land] = False
-                            self.iter_result_save = None
+                        for land in iter_result_inter:
+                            confirm_result_dict[land] = True
+
+        if len(confirm_result_dict.keys()) != 0:
+            self.iter_result_save = None
 
         return confirm_result_dict
 
