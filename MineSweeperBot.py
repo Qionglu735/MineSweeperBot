@@ -2067,6 +2067,9 @@ def main():
             if ui == "off":
                 process_global_stat(global_stat, start_time, r)
 
+        for game in game_list:
+            game.join()
+
     except KeyboardInterrupt:
         print("\n\tShutting down...\t\n")
         try:
