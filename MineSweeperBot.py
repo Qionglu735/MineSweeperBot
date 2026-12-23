@@ -704,10 +704,11 @@ class Game(object):
         self.bot.result.game_update_completed.emit()  # --> bot
 
     def bot_custom_cover_ui(self, land_cover_list):
-        self.mine_field.ui.setUpdatesEnabled(False)
-        for land, custom_cover, custom_color in land_cover_list:
-            land.ui.update_display(custom_cover=custom_cover, custom_color=custom_color)
-        self.mine_field.ui.setUpdatesEnabled(True)
+        if self.mine_field.ui is not None:
+            self.mine_field.ui.setUpdatesEnabled(False)
+            for land, custom_cover, custom_color in land_cover_list:
+                land.ui.update_display(custom_cover=custom_cover, custom_color=custom_color)
+            self.mine_field.ui.setUpdatesEnabled(True)
 
     def bot_finished(self):  # <-- bot
         # self.write_log(f"bot_finish: {self.result}")
