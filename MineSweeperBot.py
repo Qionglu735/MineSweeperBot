@@ -2416,11 +2416,14 @@ class Bot(QRunnable):
         mine_count_total = self.game.mine_field.mine_count - self.game.mine_field.marked_land_count()
         mine_count_current = mine_count_total
         for adj_land_group in adj_land_group_list:
-            mine_count_iter_max = min(mine_count_current, len(adj_land_group), 8)
-            counter = 0
-            comb_count = math.comb(len(adj_land_group), mine_count_iter_max)
+            mine_count_iter_max = min(mine_count_current, len(adj_land_group))
+            comb_count = sum(
+                math.comb(len(adj_land_group), mine_count)
+                for mine_count in range(1, mine_count_iter_max + 1)
+            )
             # print("iter:", len(adj_land_group), mine_count_iter_max, comb_count)
             # print(adj_land_group)
+            counter = 0
             if comb_count < 30 * 1000:
                 adj_condition_group_list = list()
                 for land in adj_land_group:
