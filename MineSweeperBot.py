@@ -16,6 +16,8 @@ import math
 import multiprocessing
 import operator
 import os
+import queue
+import signal
 import sys
 import time
 import webbrowser
@@ -755,11 +757,12 @@ class Game(object):
         if self.bot_looper is not None and self.bot_looper.looping != 0:
             self.bot_looper.status.stop_looping.emit()  # --> bot_looper
             self.bot.result.stop_solving.emit()  # --> bot
-            if self.ui.statistic_dialog is not None:
-                self.ui.statistic_dialog.refresh(self.bot_stat.record_list)
-            while self.bot_looper.looping != 0:
-                time.sleep(0.001)
-            self.ui.menu_action_dict["Solve Continuously"].setChecked(False)
+            if self.ui is not None:
+                if self.ui.statistic_dialog is not None:
+                    self.ui.statistic_dialog.refresh(self.bot_stat.record_list)
+                while self.bot_looper.looping != 0:
+                    time.sleep(0.001)
+                self.ui.menu_action_dict["Solve Continuously"].setChecked(False)
 
     def looper_exited(self):
         if self.ui is None:
@@ -2000,6 +2003,7 @@ def main():
         game_count = 1
     else:
         game_count = len(PRESET) * PROCESS_COUNT
+        print(f"\n\tTotal Process Count: {game_count} = {len(PRESET)} x {PROCESS_COUNT}\t\n")
 
     global_stat = dict()
     for i in range(len(PRESET)):
@@ -2015,31 +2019,36 @@ def main():
         game.start()
 
     game_exit_list = [False for _ in game_list]
-    while not all(game_exit_list):
-        try:
-            r = global_stat_queue.get()
-            if "exit" in r:
-                game_exit_list[r["game_id"]] = True
-                continue
-        except KeyboardInterrupt:
-            break
-
-        if ui == "off":
-            process_global_stat(global_stat, start_time, r)
-
     try:
-        for game in game_list:
-            game.join()
+        while not all(game_exit_list):
+            try:
+                r = global_stat_queue.get(timeout=0.5)
+                if "exit" in r:
+                    game_exit_list[r["game_id"]] = True
+                    continue
+            except queue.Empty:
+                continue
+
+            if ui == "off":
+                process_global_stat(global_stat, start_time, r)
+
     except KeyboardInterrupt:
+        print("\n\tShutting down...\t\n")
         try:
             for game in game_list:
-                game.terminate()
-                game.join()
+                if game.is_alive():
+                    game.terminate()
+            for game in game_list:
+                game.join(timeout=3)
+                if game.is_alive():
+                    game.kill()
         except KeyboardInterrupt:
             pass
 
 
 def create_new_game(index, global_stat, ui):
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
     qt_app = QApplication(sys.argv)
     if ui == "on":
         qt_app.setStyle("Fusion")
