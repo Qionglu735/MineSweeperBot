@@ -1,7 +1,7 @@
 
 from PySide6.QtCore import QObject, Qt, QRunnable, Slot, QThreadPool, Signal, QEvent, QTimer
-from PySide6.QtGui import QIcon, QAction, QIntValidator, QScreen, QKeySequence, QFont
-from PySide6.QtWidgets import QApplication, QMainWindow, QDialog, QToolBar, QSizePolicy
+from PySide6.QtGui import QIcon, QAction, QIntValidator, QScreen, QKeySequence, QFont, QTextCursor
+from PySide6.QtWidgets import QApplication, QMainWindow, QDialog, QToolBar, QSizePolicy, QPlainTextEdit
 from PySide6.QtWidgets import QWidget, QGridLayout, QFileDialog
 from PySide6.QtWidgets import QPushButton, QLabel, QLineEdit, QComboBox, QFrame
 from inspect import currentframe, getframeinfo
@@ -565,6 +565,8 @@ class Game(object):
     start_time = None
     end_time = None
     result = None
+    note = ""
+
     safety_level = SAFETY_LEVEL_DEFAULT
     edit_mode = False
 
@@ -614,6 +616,7 @@ class Game(object):
         self.mine_field.init_mine_field()
 
         self.reset_status()
+        self.note = f"Create at {datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")}\n"
 
         if self.ui is not None:
             self.ui_setup()
@@ -655,6 +658,7 @@ class Game(object):
                 f.write(b"IEND\xAE\x42\x60\x82")
         if data is None:
             data = self.mine_field.save()
+        data["note"] = self.note
         with open(file_path, "ab") as f:
             f.write(gzip.compress(json.dumps(data, separators=(",", ":", )).encode("utf-8")))
 
@@ -665,6 +669,7 @@ class Game(object):
             try:
                 json_data = json.loads(gzip.decompress(data[iend_index:]))
                 self.mine_field.load(json_data)
+                self.note = json_data.get("note", "")
                 self.reset_status()
                 self.mine_field.ui_setup()
                 self.ui.update_title()
@@ -1072,6 +1077,29 @@ class CustomFieldDialog(QDialog):
         self.done(0)
 
 
+class NoteDialog(QDialog):
+    def __init__(self, parent, note=""):
+        super().__init__(parent)
+
+        self.setWindowTitle("Note")
+
+        self.text_edit = QPlainTextEdit(self)
+        self.text_edit.setPlainText(note)
+        self.text_edit.moveCursor(QTextCursor.MoveOperation.End)
+
+        ok = QPushButton("OK", self)
+        ok.clicked.connect(self.accept)
+
+        grid = QGridLayout()
+        grid.addWidget(self.text_edit, 0, 0)
+        grid.addWidget(ok, 1, 0)
+
+        self.setLayout(grid)
+
+    def get_note(self):
+        return self.text_edit.toPlainText()
+
+
 class StatisticDialog(QDialog):
 
     total_count = None
@@ -1091,7 +1119,6 @@ class StatisticDialog(QDialog):
         super().__init__(parent)
 
         self.setWindowTitle("Bot Statistic")
-        self.setWindowIcon(QIcon(os.path.join(os.path.dirname(__file__), "Mine.ico")))
         self.setFixedSize(191 - 2, 372 - 32)
 
         self.total_count = QLabel("0")
@@ -1315,7 +1342,6 @@ class ManualDialog(QDialog):
         super().__init__(parent)
 
         self.setWindowTitle("Manual")
-        self.setWindowIcon(QIcon(os.path.join(os.path.dirname(__file__), "Mine.ico")))
         self.setFixedSize(456 - 2, 468 - 32)
 
         grid = QGridLayout()
@@ -1504,6 +1530,10 @@ class GameUI(QMainWindow):
             self.create_menu_action(
                 "&Load", "Load game ...",
                 QKeySequence("Ctrl+L"), self.menu_load))
+        game_menu.addAction(
+            self.create_menu_action(
+                "N&ote", "Note ...",
+                Qt.Key.Key_N, self.menu_note))
         game_menu.addSeparator()
         game_menu.addAction(
             self.create_menu_action(
@@ -1739,6 +1769,11 @@ class GameUI(QMainWindow):
         )
         if os.path.isfile(file_path):
             self.game.load(file_path)
+
+    def menu_note(self):
+        dialog = NoteDialog(self, self.game.note)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.game.note = dialog.get_note()
 
     def menu_exit(self):
         self.close()
